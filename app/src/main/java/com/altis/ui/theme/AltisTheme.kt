@@ -1,19 +1,21 @@
 package com.altis.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
+import android.app.Activity
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 
 @Immutable
 data class AltisPalette(
@@ -40,19 +42,6 @@ val AltisLightPalette = AltisPalette(
     accent = Color(0xFF4E321D),
     onAccent = Color(0xFFFBF6EE),
     negative = Color(0xFFB42318)
-)
-
-val AltisDarkPalette = AltisPalette(
-    page = Color(0xFF1A120D),
-    card = Color(0xFF251B14),
-    raised = Color(0xFF33251B),
-    hairline = Color(0x24F3E4CC),
-    inkPrimary = Color(0xFFF5E9D6),
-    inkSecondary = Color(0xFFCBB69B),
-    inkMuted = Color(0xFF9C856B),
-    accent = Color(0xFFD9BC95),
-    onAccent = Color(0xFF23170F),
-    negative = Color(0xFFE5484D)
 )
 
 val LocalAltisPalette = staticCompositionLocalOf { AltisLightPalette }
@@ -100,37 +89,31 @@ private val AltisTypography = Typography(
 
 @Composable
 fun AltisTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit
 ) {
-    val palette = if (darkTheme) AltisDarkPalette else AltisLightPalette
-    val materialColors = if (darkTheme) {
-        darkColorScheme(
-            primary = palette.accent,
-            onPrimary = palette.onAccent,
-            background = palette.page,
-            onBackground = palette.inkPrimary,
-            surface = palette.card,
-            onSurface = palette.inkPrimary,
-            surfaceVariant = palette.raised,
-            onSurfaceVariant = palette.inkSecondary,
-            outline = palette.hairline,
-            error = palette.negative
-        )
-    } else {
-        lightColorScheme(
-            primary = palette.accent,
-            onPrimary = palette.onAccent,
-            background = palette.page,
-            onBackground = palette.inkPrimary,
-            surface = palette.card,
-            onSurface = palette.inkPrimary,
-            surfaceVariant = palette.raised,
-            onSurfaceVariant = palette.inkSecondary,
-            outline = palette.hairline,
-            error = palette.negative
-        )
+    val palette = AltisLightPalette
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = (view.context as? Activity)?.window ?: return@SideEffect
+            val insetsController = WindowCompat.getInsetsController(window, view)
+            insetsController.isAppearanceLightStatusBars = true
+            insetsController.isAppearanceLightNavigationBars = true
+        }
     }
+
+    val materialColors = lightColorScheme(
+        primary = palette.accent,
+        onPrimary = palette.onAccent,
+        background = palette.page,
+        onBackground = palette.inkPrimary,
+        surface = palette.card,
+        onSurface = palette.inkPrimary,
+        surfaceVariant = palette.raised,
+        onSurfaceVariant = palette.inkSecondary,
+        outline = palette.hairline,
+        error = palette.negative
+    )
 
     CompositionLocalProvider(LocalAltisPalette provides palette) {
         MaterialTheme(
