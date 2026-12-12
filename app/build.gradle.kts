@@ -6,12 +6,12 @@ plugins {
 
 android {
     namespace = "com.altis"
-    compileSdk = 37
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.altis"
         minSdk = 24
-        targetSdk = 36
+        targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
     }
@@ -43,4 +43,3 @@ dependencies {
     implementation("org.jsoup:jsoup:1.18.3")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 }
-
