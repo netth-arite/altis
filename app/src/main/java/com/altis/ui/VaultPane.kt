@@ -4,6 +4,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -140,7 +141,7 @@ fun VaultPane(
             bottom = 112.dp
         ),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item(span = { GridItemSpan(2) }) {
             Row(
@@ -149,7 +150,7 @@ fun VaultPane(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "altis",
+                    text = "Altis",
                     style = MaterialTheme.typography.headlineSmall.copy(
                         fontSize = 30.sp,
                         fontWeight = FontWeight.Bold,
@@ -160,12 +161,12 @@ fun VaultPane(
 
                 Box {
                     Surface(
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(14.dp),
                         color = palette.card,
                         border = BorderStroke(1.dp, palette.hairline),
                         modifier = Modifier
                             .size(40.dp)
-                            .clip(CircleShape)
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable { backupMenuExpanded = true }
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -180,11 +181,11 @@ fun VaultPane(
                     DropdownMenu(
                         expanded = backupMenuExpanded,
                         onDismissRequest = { backupMenuExpanded = false },
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(16.dp),
                         containerColor = palette.card
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Export vault JSON", color = palette.inkPrimary) },
+                            text = { Text("Export recipes JSON", color = palette.inkPrimary) },
                             enabled = recipes.isNotEmpty(),
                             onClick = {
                                 backupMenuExpanded = false
@@ -205,7 +206,7 @@ fun VaultPane(
 
         item(span = { GridItemSpan(2) }) {
             Surface(
-                shape = RoundedCornerShape(28.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = palette.card,
                 border = BorderStroke(1.dp, palette.hairline),
                 modifier = Modifier.fillMaxWidth()
@@ -213,7 +214,7 @@ fun VaultPane(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 13.dp),
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -290,28 +291,28 @@ fun VaultPane(
                     .fillMaxWidth()
                     .padding(top = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
                     text = "Recipes",
                     style = MaterialTheme.typography.headlineSmall.copy(
-                        fontSize = 22.sp,
+                        fontSize = 21.sp,
                         fontWeight = FontWeight.Bold
                     ),
                     color = palette.inkPrimary
                 )
-                AltisIcon(
-                    type = AltisIconType.ChevronRight,
-                    tint = palette.inkPrimary,
-                    size = 18.dp
-                )
-                Spacer(modifier = Modifier.weight(1f))
                 if (recipes.isNotEmpty()) {
-                    Text(
-                        text = "${filtered.size}",
-                        style = AltisMonoFigure,
-                        color = palette.inkMuted
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = palette.raised
+                    ) {
+                        Text(
+                            text = "${filtered.size} saved",
+                            style = AltisMonoFigure,
+                            color = palette.inkSecondary,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        )
+                    }
                 }
             }
         }
@@ -319,7 +320,7 @@ fun VaultPane(
         if (filtered.isEmpty()) {
             item(span = { GridItemSpan(2) }) {
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(20.dp),
                     color = palette.card,
                     border = BorderStroke(1.dp, palette.hairline),
                     modifier = Modifier.fillMaxWidth()
@@ -332,7 +333,7 @@ fun VaultPane(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Text(
-                            text = if (recipes.isEmpty()) "Your recipe vault is empty" else "No matching recipes",
+                            text = if (recipes.isEmpty()) "No saved recipes yet" else "No matching recipes",
                             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                             color = palette.inkPrimary
                         )
@@ -349,7 +350,7 @@ fun VaultPane(
                             Spacer(modifier = Modifier.height(4.dp))
                             Button(
                                 onClick = onAddClick,
-                                shape = RoundedCornerShape(24.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = palette.accent,
                                     contentColor = palette.onAccent
@@ -383,66 +384,72 @@ private fun RecipeGridCard(
     onClick: () -> Unit
 ) {
     val palette = LocalAltisPalette.current
-    Column(
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = palette.card,
+        border = BorderStroke(1.dp, palette.hairline),
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick),
-        verticalArrangement = Arrangement.spacedBy(7.dp)
+            .clickable(onClick = onClick)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(1f)
-                .clip(RoundedCornerShape(18.dp))
-                .background(palette.raised)
-        ) {
-            RemoteRecipeImage(
-                imageUrl = entity.imageUrl,
-                title = entity.title,
-                subtitleBadge = "$ingredientCount items",
-                modifier = Modifier.fillMaxSize()
-            )
-            if (entity.calories != null) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = palette.card.copy(alpha = 0.90f),
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(8.dp)
-                ) {
-                    Text(
-                        text = "${entity.calories} kcal",
-                        style = AltisMonoFigure.copy(fontSize = 11.sp),
-                        color = palette.inkPrimary,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(1.05f)
+                    .background(palette.raised)
+            ) {
+                RemoteRecipeImage(
+                    imageUrl = entity.imageUrl,
+                    title = entity.title,
+                    subtitleBadge = "$ingredientCount items",
+                    modifier = Modifier.fillMaxSize()
+                )
+                if (entity.calories != null) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = palette.card.copy(alpha = 0.92f),
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(8.dp)
+                            .border(1.dp, palette.hairline, RoundedCornerShape(10.dp))
+                    ) {
+                        Text(
+                            text = "${entity.calories} kcal",
+                            style = AltisMonoFigure.copy(fontSize = 11.sp),
+                            color = palette.inkPrimary,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
                 }
             }
-        }
 
-        Column(
-            modifier = Modifier.padding(horizontal = 2.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = entity.title,
-                style = MaterialTheme.typography.bodyMedium.copy(
-                    fontWeight = FontWeight.SemiBold,
-                    lineHeight = 19.sp
-                ),
-                color = palette.inkPrimary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = entity.sourceHandle?.takeIf { it.isNotBlank() }
-                    ?: "$ingredientCount ingredients",
-                style = MaterialTheme.typography.bodySmall,
-                color = palette.inkMuted,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = entity.title,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontWeight = FontWeight.SemiBold,
+                        lineHeight = 19.sp
+                    ),
+                    color = palette.inkPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = entity.sourceHandle?.takeIf { it.isNotBlank() }
+                        ?: "$ingredientCount ingredients",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = palette.inkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }

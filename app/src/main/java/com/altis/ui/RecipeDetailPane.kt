@@ -39,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -99,7 +98,8 @@ fun RecipeDetailPane(
             appendLine("Ingredients:")
             recipe.ingredients.forEach { item ->
                 val qty = item.formattedQuantity(scale)
-                appendLine(if (qty.isBlank()) "- ${item.name}" else "- $qty ${item.name}")
+                val cleanQty = qty.takeIf { it.isNotBlank() && it != "—" && it != "-" }.orEmpty()
+                appendLine(if (cleanQty.isBlank()) "- ${item.name}" else "- $cleanQty ${item.name}")
             }
             if (recipe.steps.isNotEmpty()) {
                 appendLine()
@@ -128,332 +128,85 @@ fun RecipeDetailPane(
         modifier = Modifier.fillMaxSize(),
         color = palette.page
     ) {
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .navigationBarsPadding(),
-            contentPadding = PaddingValues(bottom = 32.dp)
+                .statusBarsPadding()
+                .navigationBarsPadding()
         ) {
-            item {
+            DetailTopControls(
+                title = recipe.title,
+                isSaved = isSaved,
+                menuExpanded = menuExpanded,
+                onMenuExpandedChange = { menuExpanded = it },
+                onBack = onBack,
+                onShare = ::launchShareSheet,
+                onEdit = onEdit,
+                onOpenCookMode = onOpenCookMode,
+                onSaveToRecipes = onSaveToVault,
+                onDelete = onDelete,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 10.dp)
+            )
+
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 32.dp)
+            ) {
                 if (!recipe.imageUrl.isNullOrBlank()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(290.dp)
-                    ) {
-                        RemoteRecipeImage(
-                            imageUrl = recipe.imageUrl,
-                            title = recipe.title,
-                            subtitleBadge = null,
-                            modifier = Modifier.fillMaxSize()
-                        )
-                        Box(
+                    item {
+                        Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(100.dp)
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = listOf(
-                                            Color.Black.copy(alpha = 0.35f),
-                                            Color.Transparent
-                                        )
-                                    )
-                                )
-                        )
-                        DetailTopControls(
-                            title = null,
-                            isSaved = isSaved,
-                            menuExpanded = menuExpanded,
-                            onMenuExpandedChange = { menuExpanded = it },
-                            onBack = onBack,
-                            onShare = ::launchShareSheet,
-                            onEdit = onEdit,
-                            onOpenCookMode = onOpenCookMode,
-                            onSaveToVault = onSaveToVault,
-                            onDelete = onDelete,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .statusBarsPadding()
-                                .padding(horizontal = 16.dp, vertical = 10.dp)
-                        )
-                    }
-                } else {
-                    DetailTopControls(
-                        title = recipe.title,
-                        isSaved = isSaved,
-                        menuExpanded = menuExpanded,
-                        onMenuExpandedChange = { menuExpanded = it },
-                        onBack = onBack,
-                        onShare = ::launchShareSheet,
-                        onEdit = onEdit,
-                        onOpenCookMode = onOpenCookMode,
-                        onSaveToVault = onSaveToVault,
-                        onDelete = onDelete,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 10.dp)
-                    )
-                }
-            }
-
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .padding(top = 14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = recipe.title,
-                        style = MaterialTheme.typography.headlineSmall.copy(
-                            fontSize = 25.sp,
-                            lineHeight = 30.sp,
-                            fontWeight = FontWeight.Bold
-                        ),
-                        color = palette.inkPrimary
-                    )
-
-                    val metaParts = buildList {
-                        recipe.sourceHandle?.takeIf { it.isNotBlank() }?.let { add(it) }
-                        add("${recipe.ingredients.size} ingredients")
-                        if (recipe.steps.isNotEmpty()) add("${recipe.steps.size} steps")
-                        if (totalDurationSeconds >= 60) {
-                            add("Timers: ${formatSummaryDuration(totalDurationSeconds)}")
+                                .padding(horizontal = 18.dp)
+                                .padding(top = 4.dp)
+                                .height(230.dp),
+                            shape = RoundedCornerShape(20.dp),
+                            border = BorderStroke(1.dp, palette.hairline),
+                            color = palette.raised
+                        ) {
+                            RemoteRecipeImage(
+                                imageUrl = recipe.imageUrl,
+                                title = recipe.title,
+                                subtitleBadge = null,
+                                modifier = Modifier.fillMaxSize()
+                            )
                         }
                     }
-                    Text(
-                        text = metaParts.joinToString("  ·  "),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = palette.inkMuted
-                    )
                 }
-            }
 
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    QuickActionTile(
-                        icon = AltisIconType.Cook,
-                        label = "Cook Mode",
-                        highlighted = true,
-                        onClick = onOpenCookMode,
-                        modifier = Modifier.weight(1f)
-                    )
-                    QuickActionTile(
-                        icon = AltisIconType.Edit,
-                        label = "Edit",
-                        highlighted = false,
-                        onClick = onEdit,
-                        modifier = Modifier.weight(1f)
-                    )
-                    QuickActionTile(
-                        icon = if (isSaved) AltisIconType.Check else AltisIconType.Backup,
-                        label = if (isSaved) "Saved" else "Save",
-                        highlighted = false,
-                        onClick = onSaveToVault,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-
-            if (statusError != null) {
                 item {
-                    Surface(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp)
-                            .padding(bottom = 12.dp),
-                        shape = RoundedCornerShape(14.dp),
-                        color = palette.card,
-                        border = BorderStroke(1.dp, palette.negative.copy(alpha = 0.4f))
+                            .padding(top = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = statusError,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = palette.negative,
-                            modifier = Modifier.padding(14.dp)
+                            text = recipe.title,
+                            style = MaterialTheme.typography.headlineSmall.copy(
+                                fontSize = 24.sp,
+                                lineHeight = 29.sp,
+                                fontWeight = FontWeight.Bold
+                            ),
+                            color = palette.inkPrimary
                         )
-                    }
-                }
-            }
 
-            item {
-                SegmentedPillSwitcher(
-                    selected = selectedSegment,
-                    onSelect = { selectedSegment = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .padding(bottom = 16.dp)
-                )
-            }
-
-            if (selectedSegment == DetailSegment.Ingredients) {
-                item {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
-                        shape = RoundedCornerShape(22.dp),
-                        color = palette.card,
-                        border = BorderStroke(1.dp, palette.hairline)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(18.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                ScaleStepperPill(
-                                    scale = scale,
-                                    onScaleChange = onScaleChange
-                                )
-
-                                val hasChecked = checkedIngredients.isNotEmpty()
-                                Surface(
-                                    shape = RoundedCornerShape(22.dp),
-                                    color = palette.card,
-                                    border = BorderStroke(1.dp, palette.hairline),
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(22.dp))
-                                        .clickable {
-                                            if (scale != 1.0) {
-                                                onScaleChange(1.0)
-                                            } else if (hasChecked) {
-                                                checkedIngredients = emptySet()
-                                            } else {
-                                                onOpenCookMode()
-                                            }
-                                        }
-                                ) {
-                                    Text(
-                                        text = when {
-                                            scale != 1.0 -> "Reset 1x"
-                                            hasChecked -> "Clear ticks"
-                                            else -> "Cook"
-                                        },
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = palette.inkPrimary,
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                                    )
-                                }
-                            }
-
-                            if (recipe.ingredients.isEmpty()) {
-                                Text(
-                                    text = "No ingredients parsed yet. Tap Edit to add them.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = palette.inkMuted,
-                                    modifier = Modifier.padding(vertical = 8.dp)
-                                )
-                            } else {
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    recipe.ingredients.forEachIndexed { idx, item ->
-                                        val checked = idx in checkedIngredients
-                                        val qty = item.formattedQuantity(scale)
-
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clickable {
-                                                    checkedIngredients = if (checked) {
-                                                        checkedIngredients - idx
-                                                    } else {
-                                                        checkedIngredients + idx
-                                                    }
-                                                }
-                                                .padding(vertical = 13.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(30.dp)
-                                                    .clip(CircleShape)
-                                                    .background(palette.raised.copy(alpha = 0.75f)),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = item.name.firstOrNull()?.uppercase() ?: "•",
-                                                    style = MaterialTheme.typography.bodySmall.copy(
-                                                        fontWeight = FontWeight.SemiBold
-                                                    ),
-                                                    color = palette.accent
-                                                )
-                                            }
-
-                                            Text(
-                                                text = buildAnnotatedString {
-                                                    if (qty.isNotBlank()) {
-                                                        withStyle(
-                                                            SpanStyle(
-                                                                fontWeight = FontWeight.SemiBold,
-                                                                color = if (checked) palette.inkMuted else palette.inkPrimary
-                                                            )
-                                                        ) {
-                                                            append(qty)
-                                                            append(" ")
-                                                        }
-                                                    }
-                                                    withStyle(
-                                                        SpanStyle(
-                                                            fontWeight = FontWeight.Normal,
-                                                            color = if (checked) palette.inkMuted else palette.inkPrimary
-                                                        )
-                                                    ) {
-                                                        append(item.name)
-                                                    }
-                                                },
-                                                style = MaterialTheme.typography.bodyMedium.copy(
-                                                    textDecoration = if (checked) TextDecoration.LineThrough else TextDecoration.None
-                                                ),
-                                                modifier = Modifier.weight(1f)
-                                            )
-
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(24.dp)
-                                                    .clip(CircleShape)
-                                                    .background(if (checked) palette.accent else Color.Transparent)
-                                                    .border(
-                                                        width = 1.5.dp,
-                                                        color = if (checked) palette.accent else palette.hairline.copy(alpha = 0.45f),
-                                                        shape = CircleShape
-                                                    ),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                if (checked) {
-                                                    AltisIcon(
-                                                        type = AltisIconType.Check,
-                                                        tint = palette.onAccent,
-                                                        size = 13.dp,
-                                                        strokeWidth = 2.1.dp
-                                                    )
-                                                }
-                                            }
-                                        }
-
-                                        if (idx < recipe.ingredients.lastIndex) {
-                                            HorizontalDivider(
-                                                thickness = 1.dp,
-                                                color = palette.hairline.copy(alpha = 0.55f)
-                                            )
-                                        }
-                                    }
-                                }
+                        val metaParts = buildList {
+                            recipe.sourceHandle?.takeIf { it.isNotBlank() }?.let { add(it) }
+                            add("${recipe.ingredients.size} ingredients")
+                            if (recipe.steps.isNotEmpty()) add("${recipe.steps.size} steps")
+                            if (totalDurationSeconds >= 60) {
+                                add("Timers: ${formatSummaryDuration(totalDurationSeconds)}")
                             }
                         }
+                        Text(
+                            text = metaParts.joinToString("  ·  "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.inkMuted
+                        )
                     }
                 }
 
@@ -462,162 +215,326 @@ fun RecipeDetailPane(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp, vertical = 14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(24.dp),
-                            color = palette.card,
-                            border = BorderStroke(1.dp, palette.hairline),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(24.dp))
-                                .clickable(onClick = onEdit)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(vertical = 13.dp, horizontal = 14.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                AltisIcon(AltisIconType.Edit, palette.inkPrimary, size = 16.dp)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Edit recipe",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = palette.inkPrimary
-                                )
-                            }
-                        }
+                        QuickActionButton(
+                            icon = AltisIconType.Cook,
+                            label = "Cook",
+                            highlighted = true,
+                            onClick = onOpenCookMode,
+                            modifier = Modifier.weight(1f)
+                        )
+                        QuickActionButton(
+                            icon = AltisIconType.Edit,
+                            label = "Edit",
+                            highlighted = false,
+                            onClick = onEdit,
+                            modifier = Modifier.weight(1f)
+                        )
+                        QuickActionButton(
+                            icon = if (isSaved) AltisIconType.Check else AltisIconType.Backup,
+                            label = if (isSaved) "Saved" else "Save",
+                            highlighted = false,
+                            onClick = onSaveToVault,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
 
+                if (statusError != null) {
+                    item {
                         Surface(
-                            shape = RoundedCornerShape(24.dp),
-                            color = palette.card,
-                            border = BorderStroke(1.dp, palette.hairline),
                             modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(24.dp))
-                                .clickable(onClick = onOpenCookMode)
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
+                                .padding(bottom = 12.dp),
+                            shape = RoundedCornerShape(14.dp),
+                            color = palette.card,
+                            border = BorderStroke(1.dp, palette.negative.copy(alpha = 0.4f))
                         ) {
-                            Row(
-                                modifier = Modifier.padding(vertical = 13.dp, horizontal = 14.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                AltisIcon(AltisIconType.Cook, palette.inkPrimary, size = 16.dp)
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Start cooking",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = palette.inkPrimary
-                                )
-                            }
+                            Text(
+                                text = statusError,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.negative,
+                                modifier = Modifier.padding(14.dp)
+                            )
                         }
                     }
                 }
 
                 item {
-                    NutritionCard(
-                        recipe = recipe,
-                        scale = scale,
-                        hasActiveKey = hasActiveKey,
-                        estimatingMacros = estimatingMacros,
-                        onEstimateNutrition = onEstimateNutrition,
-                        onOpenSettings = onOpenSettings,
+                    SegmentedPillSwitcher(
+                        selected = selectedSegment,
+                        onSelect = { selectedSegment = it },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp)
+                            .padding(bottom = 14.dp)
                     )
                 }
-            } else {
-                item {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
-                        shape = RoundedCornerShape(22.dp),
-                        color = palette.card,
-                        border = BorderStroke(1.dp, palette.hairline)
-                    ) {
-                        Column(
+
+                if (selectedSegment == DetailSegment.Ingredients) {
+                    item {
+                        Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(18.dp)
+                                .padding(horizontal = 20.dp),
+                            shape = RoundedCornerShape(20.dp),
+                            color = palette.card,
+                            border = BorderStroke(1.dp, palette.hairline)
                         ) {
-                            if (recipe.steps.isEmpty()) {
-                                Text(
-                                    text = "No directions parsed yet. Tap Edit to add steps.",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = palette.inkMuted
-                                )
-                            } else {
-                                recipe.steps.forEachIndexed { index, step ->
-                                    val durations = remember(step) { StepTimerParser.extractDurations(step) }
-                                    val formattedStep = remember(step, ingredientKeywords) {
-                                        highlightStepText(
-                                            step = step,
-                                            ingredientKeywords = ingredientKeywords,
-                                            defaultColor = palette.inkPrimary,
-                                            highlightColor = WarmIngredientHighlight
-                                        )
-                                    }
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    ScaleStepperPill(
+                                        scale = scale,
+                                        onScaleChange = onScaleChange
+                                    )
 
-                                    Column(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    val hasChecked = checkedIngredients.isNotEmpty()
+                                    Surface(
+                                        shape = RoundedCornerShape(14.dp),
+                                        color = palette.page.copy(alpha = 0.65f),
+                                        border = BorderStroke(1.dp, palette.hairline),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .clickable {
+                                                if (scale != 1.0) {
+                                                    onScaleChange(1.0)
+                                                } else if (hasChecked) {
+                                                    checkedIngredients = emptySet()
+                                                } else {
+                                                    onOpenCookMode()
+                                                }
+                                            }
                                     ) {
                                         Text(
-                                            text = "${index + 1}",
-                                            style = MaterialTheme.typography.headlineSmall.copy(
-                                                fontSize = 24.sp,
-                                                fontWeight = FontWeight.Bold
-                                            ),
-                                            color = palette.inkPrimary
+                                            text = when {
+                                                scale != 1.0 -> "Reset 1x"
+                                                hasChecked -> "Clear ticks"
+                                                else -> "Cook"
+                                            },
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = palette.inkPrimary,
+                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
                                         )
-                                        Text(
-                                            text = formattedStep,
-                                            style = MaterialTheme.typography.bodyMedium.copy(
-                                                fontSize = 15.5.sp,
-                                                lineHeight = 23.sp
-                                            )
-                                        )
+                                    }
+                                }
 
-                                        if (durations.isNotEmpty()) {
+                                if (recipe.ingredients.isEmpty()) {
+                                    Text(
+                                        text = "No ingredients parsed yet. Tap Edit to add them.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = palette.inkMuted,
+                                        modifier = Modifier.padding(vertical = 8.dp)
+                                    )
+                                } else {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        recipe.ingredients.forEachIndexed { idx, item ->
+                                            val checked = idx in checkedIngredients
+                                            val rawQty = item.formattedQuantity(scale)
+                                            val displayQty = rawQty
+                                                .takeIf { it.isNotBlank() && it != "—" && it != "-" }
+                                                .orEmpty()
+
                                             Row(
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                                modifier = Modifier.padding(top = 2.dp)
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clickable {
+                                                        checkedIngredients = if (checked) {
+                                                            checkedIngredients - idx
+                                                        } else {
+                                                            checkedIngredients + idx
+                                                        }
+                                                    }
+                                                    .padding(vertical = 13.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                                             ) {
-                                                durations.forEach { d ->
-                                                    Surface(
-                                                        shape = RoundedCornerShape(16.dp),
-                                                        color = palette.raised.copy(alpha = 0.7f),
-                                                        border = BorderStroke(1.dp, palette.hairline),
-                                                        modifier = Modifier
-                                                            .clip(RoundedCornerShape(16.dp))
-                                                            .clickable(onClick = onOpenCookMode)
-                                                    ) {
-                                                        Row(
-                                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                                            verticalAlignment = Alignment.CenterVertically,
-                                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                                        ) {
-                                                            AltisIcon(AltisIconType.Cook, palette.accent, size = 13.dp)
-                                                            Text(
-                                                                text = d.label,
-                                                                style = AltisMonoFigure,
-                                                                color = palette.inkPrimary
+                                                Text(
+                                                    text = buildAnnotatedString {
+                                                        if (displayQty.isNotBlank()) {
+                                                            withStyle(
+                                                                SpanStyle(
+                                                                    fontWeight = FontWeight.SemiBold,
+                                                                    color = if (checked) palette.inkMuted else palette.accent
+                                                                )
+                                                            ) {
+                                                                append(displayQty)
+                                                                append(" ")
+                                                            }
+                                                        }
+                                                        withStyle(
+                                                            SpanStyle(
+                                                                fontWeight = FontWeight.Normal,
+                                                                color = if (checked) palette.inkMuted else palette.inkPrimary
                                                             )
+                                                        ) {
+                                                            append(item.name)
+                                                        }
+                                                    },
+                                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                                        textDecoration = if (checked) TextDecoration.LineThrough else TextDecoration.None
+                                                    ),
+                                                    modifier = Modifier.weight(1f)
+                                                )
+
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(22.dp)
+                                                        .clip(CircleShape)
+                                                        .background(if (checked) palette.accent else Color.Transparent)
+                                                        .border(
+                                                            width = 1.5.dp,
+                                                            color = if (checked) palette.accent else palette.hairline.copy(alpha = 0.5f),
+                                                            shape = CircleShape
+                                                        ),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    if (checked) {
+                                                        AltisIcon(
+                                                            type = AltisIconType.Check,
+                                                            tint = palette.onAccent,
+                                                            size = 12.dp,
+                                                            strokeWidth = 2.1.dp
+                                                        )
+                                                    }
+                                                }
+                                            }
+
+                                            if (idx < recipe.ingredients.lastIndex) {
+                                                HorizontalDivider(
+                                                    thickness = 1.dp,
+                                                    color = palette.hairline.copy(alpha = 0.55f)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    item {
+                        Spacer(modifier = Modifier.height(14.dp))
+                    }
+
+                    item {
+                        NutritionCard(
+                            recipe = recipe,
+                            scale = scale,
+                            hasActiveKey = hasActiveKey,
+                            estimatingMacros = estimatingMacros,
+                            onEstimateNutrition = onEstimateNutrition,
+                            onOpenSettings = onOpenSettings,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp)
+                        )
+                    }
+                } else {
+                    item {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp),
+                            shape = RoundedCornerShape(20.dp),
+                            color = palette.card,
+                            border = BorderStroke(1.dp, palette.hairline)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(18.dp)
+                            ) {
+                                if (recipe.steps.isEmpty()) {
+                                    Text(
+                                        text = "No directions parsed yet. Tap Edit to add steps.",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = palette.inkMuted
+                                    )
+                                } else {
+                                    recipe.steps.forEachIndexed { index, step ->
+                                        val durations = remember(step) { StepTimerParser.extractDurations(step) }
+                                        val formattedStep = remember(step, ingredientKeywords) {
+                                            highlightStepText(
+                                                step = step,
+                                                ingredientKeywords = ingredientKeywords,
+                                                defaultColor = palette.inkPrimary,
+                                                highlightColor = WarmIngredientHighlight
+                                            )
+                                        }
+
+                                        Column(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(10.dp),
+                                                color = palette.raised
+                                            ) {
+                                                Text(
+                                                    text = "Step ${index + 1}",
+                                                    style = AltisMonoFigure.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = palette.accent,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                                )
+                                            }
+                                            Text(
+                                                text = formattedStep,
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    fontSize = 15.5.sp,
+                                                    lineHeight = 23.sp
+                                                )
+                                            )
+
+                                            if (durations.isNotEmpty()) {
+                                                Row(
+                                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                    modifier = Modifier.padding(top = 2.dp)
+                                                ) {
+                                                    durations.forEach { d ->
+                                                        Surface(
+                                                            shape = RoundedCornerShape(14.dp),
+                                                            color = palette.raised.copy(alpha = 0.7f),
+                                                            border = BorderStroke(1.dp, palette.hairline),
+                                                            modifier = Modifier
+                                                                .clip(RoundedCornerShape(14.dp))
+                                                                .clickable(onClick = onOpenCookMode)
+                                                        ) {
+                                                            Row(
+                                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                                                verticalAlignment = Alignment.CenterVertically,
+                                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                                            ) {
+                                                                AltisIcon(AltisIconType.Cook, palette.accent, size = 13.dp)
+                                                                Text(
+                                                                    text = d.label,
+                                                                    style = AltisMonoFigure,
+                                                                    color = palette.inkPrimary
+                                                                )
+                                                            }
                                                         }
                                                     }
                                                 }
                                             }
                                         }
-                                    }
 
-                                    if (index < recipe.steps.lastIndex) {
-                                        HorizontalDivider(
-                                            thickness = 1.dp,
-                                            color = palette.hairline.copy(alpha = 0.55f)
-                                        )
+                                        if (index < recipe.steps.lastIndex) {
+                                            HorizontalDivider(
+                                                thickness = 1.dp,
+                                                color = palette.hairline.copy(alpha = 0.55f)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -631,7 +548,7 @@ fun RecipeDetailPane(
 
 @Composable
 private fun DetailTopControls(
-    title: String?,
+    title: String,
     isSaved: Boolean,
     menuExpanded: Boolean,
     onMenuExpandedChange: (Boolean) -> Unit,
@@ -639,7 +556,7 @@ private fun DetailTopControls(
     onShare: () -> Unit,
     onEdit: () -> Unit,
     onOpenCookMode: () -> Unit,
-    onSaveToVault: () -> Unit,
+    onSaveToRecipes: () -> Unit,
     onDelete: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
@@ -649,40 +566,36 @@ private fun DetailTopControls(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        CircleIconButton(
+        SquareIconButton(
             icon = AltisIconType.Back,
             onClick = onBack
         )
 
-        if (!title.isNullOrBlank()) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
-                color = palette.inkPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 12.dp)
-            )
-        } else {
-            Spacer(modifier = Modifier.weight(1f))
-        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            color = palette.inkPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 12.dp)
+        )
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            CircleIconButton(
+            SquareIconButton(
                 icon = AltisIconType.Share,
                 onClick = onShare
             )
             Box {
-                CircleIconButton(
+                SquareIconButton(
                     icon = AltisIconType.MoreDots,
                     onClick = { onMenuExpandedChange(true) }
                 )
                 DropdownMenu(
                     expanded = menuExpanded,
                     onDismissRequest = { onMenuExpandedChange(false) },
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(16.dp),
                     containerColor = palette.card
                 ) {
                     DropdownMenuItem(
@@ -709,10 +622,10 @@ private fun DetailTopControls(
                                 size = 18.dp
                             )
                         },
-                        text = { Text(if (isSaved) "Update in Vault" else "Save to Vault", color = palette.inkPrimary) },
+                        text = { Text(if (isSaved) "Update in Recipes" else "Save to Recipes", color = palette.inkPrimary) },
                         onClick = {
                             onMenuExpandedChange(false)
-                            onSaveToVault()
+                            onSaveToRecipes()
                         }
                     )
                     if (onDelete != null) {
@@ -733,29 +646,28 @@ private fun DetailTopControls(
 }
 
 @Composable
-private fun CircleIconButton(
+private fun SquareIconButton(
     icon: AltisIconType,
     onClick: () -> Unit
 ) {
     val palette = LocalAltisPalette.current
     Surface(
-        shape = CircleShape,
-        color = palette.card.copy(alpha = 0.94f),
-        shadowElevation = 3.dp,
+        shape = RoundedCornerShape(13.dp),
+        color = palette.card,
         border = BorderStroke(1.dp, palette.hairline),
         modifier = Modifier
-            .size(40.dp)
-            .clip(CircleShape)
+            .size(38.dp)
+            .clip(RoundedCornerShape(13.dp))
             .clickable(onClick = onClick)
     ) {
         Box(contentAlignment = Alignment.Center) {
-            AltisIcon(type = icon, tint = palette.inkPrimary, size = 19.dp)
+            AltisIcon(type = icon, tint = palette.inkPrimary, size = 18.dp)
         }
     }
 }
 
 @Composable
-private fun QuickActionTile(
+private fun QuickActionButton(
     icon: AltisIconType,
     label: String,
     highlighted: Boolean,
@@ -763,34 +675,32 @@ private fun QuickActionTile(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalAltisPalette.current
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (highlighted) palette.accent else palette.card,
+        border = if (highlighted) null else BorderStroke(1.dp, palette.hairline),
+        modifier = modifier
+            .height(44.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
     ) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = if (highlighted) palette.accent else palette.card,
-            border = if (highlighted) null else BorderStroke(1.dp, palette.hairline),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .clickable(onClick = onClick)
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                AltisIcon(
-                    type = icon,
-                    tint = if (highlighted) palette.onAccent else palette.inkPrimary,
-                    size = 20.dp
-                )
-            }
+            AltisIcon(
+                type = icon,
+                tint = if (highlighted) palette.onAccent else palette.inkPrimary,
+                size = 16.dp
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = if (highlighted) palette.onAccent else palette.inkPrimary
+            )
         }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodySmall,
-            color = palette.inkSecondary
-        )
     }
 }
 
@@ -803,24 +713,24 @@ private fun SegmentedPillSwitcher(
     val palette = LocalAltisPalette.current
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(palette.raised)
+            .border(1.dp, palette.hairline, RoundedCornerShape(16.dp))
             .padding(4.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth()) {
             DetailSegment.entries.forEach { segment ->
                 val active = segment == selected
                 Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = if (active) palette.card else Color.Transparent,
-                    shadowElevation = if (active) 2.dp else 0.dp,
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (active) palette.accent else Color.Transparent,
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(24.dp))
+                        .clip(RoundedCornerShape(12.dp))
                         .clickable { onSelect(segment) }
                 ) {
                     Box(
-                        modifier = Modifier.padding(vertical = 11.dp),
+                        modifier = Modifier.padding(vertical = 10.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -828,7 +738,7 @@ private fun SegmentedPillSwitcher(
                             style = MaterialTheme.typography.labelMedium.copy(
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium
                             ),
-                            color = if (active) palette.inkPrimary else palette.inkSecondary
+                            color = if (active) palette.onAccent else palette.inkSecondary
                         )
                     }
                 }
@@ -848,19 +758,18 @@ private fun ScaleStepperPill(
 
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(14.dp))
             .background(palette.raised.copy(alpha = 0.85f))
             .padding(4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Surface(
-            shape = CircleShape,
+            shape = RoundedCornerShape(10.dp),
             color = palette.card,
-            shadowElevation = 1.dp,
             modifier = Modifier
-                .size(34.dp)
-                .clip(CircleShape)
+                .size(32.dp)
+                .clip(RoundedCornerShape(10.dp))
                 .clickable(enabled = currentIndex > 0) {
                     onScaleChange(ScaleSteps[(currentIndex - 1).coerceAtLeast(0)])
                 }
@@ -882,12 +791,11 @@ private fun ScaleStepperPill(
         )
 
         Surface(
-            shape = CircleShape,
+            shape = RoundedCornerShape(10.dp),
             color = palette.card,
-            shadowElevation = 1.dp,
             modifier = Modifier
-                .size(34.dp)
-                .clip(CircleShape)
+                .size(32.dp)
+                .clip(RoundedCornerShape(10.dp))
                 .clickable(enabled = currentIndex < ScaleSteps.lastIndex) {
                     onScaleChange(ScaleSteps[(currentIndex + 1).coerceAtMost(ScaleSteps.lastIndex)])
                 }
@@ -916,7 +824,7 @@ private fun NutritionCard(
     val palette = LocalAltisPalette.current
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(20.dp),
         color = palette.card,
         border = BorderStroke(1.dp, palette.hairline)
     ) {
@@ -964,7 +872,7 @@ private fun NutritionCard(
                 MacroBreakdownSection(nutrition = recipe.nutrition, scale = scale)
             } else {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(14.dp),
                     color = palette.page.copy(alpha = 0.65f),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -988,7 +896,7 @@ private fun NutritionCard(
                         Button(
                             onClick = if (hasActiveKey) onEstimateNutrition else onOpenSettings,
                             enabled = !estimatingMacros,
-                            shape = RoundedCornerShape(24.dp),
+                            shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = palette.accent,
                                 contentColor = palette.onAccent
