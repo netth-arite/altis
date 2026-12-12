@@ -76,7 +76,7 @@ fun CookModePane(
 
     var checkedIngredients by remember(recipe) { mutableStateOf(emptySet<Int>()) }
     var completedSteps by remember(recipe) { mutableStateOf(emptySet<Int>()) }
-    var timers by remember(recipe) { mutableStateOf>(emptyMap()) }
+    var timers by remember(recipe) { mutableStateOf(emptyMap<String, StepTimerState>()) }
 
     val hasRunningTimer = timers.values.any { it.running }
 
@@ -528,4 +528,3 @@ private fun playTimerChime() {
         tone.startTone(ToneGenerator.TONE_PROP_BEEP2, 450)
     }
 }
-

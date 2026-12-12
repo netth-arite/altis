@@ -1,3 +1,5 @@
+package com.altis.domain
+
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -79,4 +81,3 @@ object StepTimerParser {
         }
     }
 }
-
