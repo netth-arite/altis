@@ -90,14 +90,17 @@ fun RecipeDetailPane(
     var selectedSegment by remember(recipe) { mutableStateOf(DetailSegment.Ingredients) }
     var checkedIngredients by remember(recipe) { mutableStateOf(emptySet<Int>()) }
     var menuExpanded by remember { mutableStateOf(false) }
+    var photoError by remember { mutableStateOf<String?>(null) }
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
         scope.launch {
+            photoError = null
             RecipePhotoStorage.savePickedPhoto(context, uri)
                 .onSuccess { savedPath -> onChangeImageUrl(savedPath) }
+                .onFailure { err -> photoError = err.message ?: "Could not load selected photo." }
         }
     }
 
@@ -322,7 +325,8 @@ fun RecipeDetailPane(
                     }
                 }
 
-                if (statusError != null) {
+                val displayError = photoError ?: statusError
+                if (displayError != null) {
                     item {
                         Surface(
                             modifier = Modifier
@@ -334,7 +338,7 @@ fun RecipeDetailPane(
                             border = BorderStroke(1.dp, palette.negative.copy(alpha = 0.4f))
                         ) {
                             Text(
-                                text = statusError,
+                                text = displayError,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = palette.negative,
                                 modifier = Modifier.padding(14.dp)

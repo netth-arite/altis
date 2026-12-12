@@ -3,9 +3,11 @@ package com.altis.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
+import android.os.Build
 import android.util.LruCache
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -285,59 +287,64 @@ object RecipePhotoStorage {
     suspend fun savePickedPhoto(context: Context, sourceUri: Uri): Result<String> =
         withContext(Dispatchers.IO) {
             runCatching {
-                val rotationDegrees = runCatching {
-                    context.contentResolver.openInputStream(sourceUri)?.use { stream ->
-                        when (ExifInterface(stream).getAttributeInt(
-                            ExifInterface.TAG_ORIENTATION,
-                            ExifInterface.ORIENTATION_NORMAL
-                        )) {
-                            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-                            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-                            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
-                            else -> 0f
+                val decoded: Bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    val source = ImageDecoder.createSource(context.contentResolver, sourceUri)
+                    ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                        decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                        val largest = max(info.size.width, info.size.height).coerceAtLeast(1)
+                        if (largest > 1200) {
+                            val scale = 1200f / largest.toFloat()
+                            decoder.setTargetSize(
+                                (info.size.width * scale).toInt().coerceAtLeast(1),
+                                (info.size.height * scale).toInt().coerceAtLeast(1)
+                            )
                         }
-                    } ?: 0f
-                }.getOrDefault(0f)
-
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                context.contentResolver.openInputStream(sourceUri)?.use { stream ->
-                    BitmapFactory.decodeStream(stream, null, bounds)
-                } ?: error("Could not open selected image.")
-
-                val largest = max(bounds.outWidth, bounds.outHeight).coerceAtLeast(1)
-                var sample = 1
-                while (largest / sample > 1200) {
-                    sample *= 2
-                }
-
-                val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
-                val decoded = context.contentResolver.openInputStream(sourceUri)?.use { stream ->
-                    BitmapFactory.decodeStream(stream, null, decodeOpts)
-                } ?: error("Could not decode selected image.")
-
-                val finalBitmap = if (rotationDegrees != 0f) {
-                    val matrix = Matrix().apply { postRotate(rotationDegrees) }
-                    Bitmap.createBitmap(
-                        decoded,
-                        0,
-                        0,
-                        decoded.width,
-                        decoded.height,
-                        matrix,
-                        true
-                    ).also {
-                        if (it != decoded) decoded.recycle()
                     }
                 } else {
-                    decoded
+                    val bytes = context.contentResolver.openInputStream(sourceUri)?.use { it.readBytes() }
+                        ?: error("Could not read selected image.")
+                    val rotationDegrees = runCatching {
+                        bytes.inputStream().use { stream ->
+                            when (ExifInterface(stream).getAttributeInt(
+                                ExifInterface.TAG_ORIENTATION,
+                                ExifInterface.ORIENTATION_NORMAL
+                            )) {
+                                ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                                ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                                ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                                else -> 0f
+                            }
+                        }
+                    }.getOrDefault(0f)
+
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                    val largest = max(bounds.outWidth, bounds.outHeight).coerceAtLeast(1)
+                    var sample = 1
+                    while (largest / sample > 1200) {
+                        sample *= 2
+                    }
+                    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                    val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+                        ?: error("Could not decode selected image.")
+
+                    if (rotationDegrees != 0f) {
+                        val matrix = Matrix().apply { postRotate(rotationDegrees) }
+                        Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true).also {
+                            if (it != raw) raw.recycle()
+                        }
+                    } else {
+                        raw
+                    }
                 }
 
                 val dir = File(context.filesDir, "recipe_photos").apply { mkdirs() }
                 val outFile = File(dir, "photo_${System.currentTimeMillis()}.jpg")
                 FileOutputStream(outFile).use { out ->
-                    finalBitmap.compress(Bitmap.CompressFormat.JPEG, 88, out)
+                    val saved = decoded.compress(Bitmap.CompressFormat.JPEG, 88, out)
+                    if (!saved) error("Could not save compressed photo.")
                 }
-                finalBitmap.recycle()
+                decoded.recycle()
 
                 "file://${outFile.absolutePath}"
             }

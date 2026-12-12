@@ -16,8 +16,8 @@ android {
         applicationId = "com.altis"
         minSdk = 24
         targetSdk = 36
-        versionCode = 4
-        versionName = "2.1.1"
+        versionCode = 7
+        versionName = "3.0.1"
     }
 
     compileOptions {
