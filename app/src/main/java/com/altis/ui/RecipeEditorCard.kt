@@ -20,8 +20,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.altis.domain.IngredientScaler
 import com.altis.domain.ParsedRecipe
@@ -36,11 +36,13 @@ fun RecipeEditorCard(
     val palette = LocalAltisPalette.current
 
     var draftTitle by remember(recipe) { mutableStateOf(recipe.title) }
+    var draftHandle by remember(recipe) { mutableStateOf(recipe.sourceHandle.orEmpty()) }
+    var draftImageUrl by remember(recipe) { mutableStateOf(recipe.imageUrl.orEmpty()) }
     var draftIngredients by remember(recipe) {
         mutableStateOf(
             recipe.ingredients.joinToString("\n") { item ->
                 val qty = item.formattedQuantity(1.0)
-                if (qty == "—") item.name else "$qty ${item.name}"
+                if (qty.isBlank()) item.name else "$qty ${item.name}"
             }
         )
     }
@@ -49,16 +51,18 @@ fun RecipeEditorCard(
     }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = palette.inkSecondary,
+        focusedBorderColor = palette.accent,
         unfocusedBorderColor = palette.hairline,
-        focusedContainerColor = palette.page,
-        unfocusedContainerColor = palette.page,
+        focusedContainerColor = palette.page.copy(alpha = 0.55f),
+        unfocusedContainerColor = palette.page.copy(alpha = 0.4f),
         focusedTextColor = palette.inkPrimary,
-        unfocusedTextColor = palette.inkPrimary
+        unfocusedTextColor = palette.inkPrimary,
+        cursorColor = palette.accent
     )
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
         color = palette.card,
         border = BorderStroke(1.dp, palette.hairline)
     ) {
@@ -66,68 +70,92 @@ fun RecipeEditorCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Edit recipe",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = palette.inkPrimary
-                )
-                Text(
-                    text = "Base 1x values",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.inkMuted
+            Text(
+                text = "Edit recipe",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                color = palette.inkPrimary
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Title", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
+                OutlinedTextField(
+                    value = draftTitle,
+                    onValueChange = { draftTitle = it },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
 
-            OutlinedTextField(
-                value = draftTitle,
-                onValueChange = { draftTitle = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                shape = RoundedCornerShape(8.dp),
-                label = { Text("Title") },
-                colors = fieldColors
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Creator / Source (optional)", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
+                OutlinedTextField(
+                    value = draftHandle,
+                    onValueChange = { draftHandle = it },
+                    singleLine = true,
+                    placeholder = { Text("e.g. happy_biscuit", color = palette.inkMuted) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
 
-            OutlinedTextField(
-                value = draftIngredients,
-                onValueChange = { draftIngredients = it },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 5,
-                shape = RoundedCornerShape(8.dp),
-                label = { Text("Ingredients (one per line)") },
-                colors = fieldColors
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Cover Photo URL (optional)", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
+                OutlinedTextField(
+                    value = draftImageUrl,
+                    onValueChange = { draftImageUrl = it },
+                    singleLine = true,
+                    placeholder = { Text("https://...", color = palette.inkMuted) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
 
-            OutlinedTextField(
-                value = draftSteps,
-                onValueChange = { draftSteps = it },
-                modifier = Modifier.fillMaxWidth(),
-                minLines = 5,
-                shape = RoundedCornerShape(8.dp),
-                label = { Text("Method (one step per line)") },
-                colors = fieldColors
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Ingredients (one per line)", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
+                OutlinedTextField(
+                    value = draftIngredients,
+                    onValueChange = { draftIngredients = it },
+                    minLines = 5,
+                    maxLines = 12,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Directions (one step per line)", style = MaterialTheme.typography.bodySmall, color = palette.inkSecondary)
+                OutlinedTextField(
+                    value = draftSteps,
+                    onValueChange = { draftSteps = it },
+                    minLines = 5,
+                    maxLines = 12,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Button(
                     onClick = {
                         val cleanedTitle = draftTitle.trim().ifBlank { "Untitled recipe" }
                         val parsedIngredients = draftIngredients
-                            .replace("\r\n", "\n")
-                            .lines()
-                            .map { it.trim().removePrefix("-").removePrefix("•").removePrefix("*").trim() }
+                            .split("\n")
+                            .map { it.trim() }
                             .filter { it.isNotBlank() }
-                            .map(IngredientScaler::parseLine)
+                            .map { IngredientScaler.parseLine(it) }
                         val parsedSteps = draftSteps
-                            .replace("\r\n", "\n")
-                            .lines()
+                            .split("\n")
                             .map { it.trim() }
                             .filter { it.isNotBlank() }
 
@@ -135,30 +163,31 @@ fun RecipeEditorCard(
                             recipe.copy(
                                 title = cleanedTitle,
                                 ingredients = parsedIngredients,
-                                steps = parsedSteps
+                                steps = parsedSteps,
+                                sourceHandle = draftHandle.trim().ifBlank { null },
+                                imageUrl = draftImageUrl.trim().ifBlank { null }
                             )
                         )
                     },
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(24.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = palette.accent,
                         contentColor = palette.onAccent
-                    )
+                    ),
+                    modifier = Modifier.weight(1f)
                 ) {
                     Text("Save changes")
                 }
+
                 OutlinedButton(
                     onClick = onCancel,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(24.dp),
                     border = BorderStroke(1.dp, palette.hairline),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = palette.inkSecondary
-                    )
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Text("Cancel")
+                    Text("Cancel", color = palette.inkPrimary)
                 }
             }
         }
     }
 }
-

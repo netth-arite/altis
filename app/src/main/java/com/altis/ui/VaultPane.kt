@@ -3,23 +3,33 @@ package com.altis.ui
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,8 +40,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.altis.data.RecipeBackup
 import com.altis.data.db.RecipeEntity
 import com.altis.data.db.toParsedRecipe
@@ -46,7 +61,8 @@ fun VaultPane(
     recipes: List<RecipeEntity>,
     onOpenRecipe: (RecipeEntity) -> Unit,
     onDeleteRecipe: (RecipeEntity) -> Unit,
-    onImportRecipes: (List<RecipeEntity>) -> Unit
+    onImportBackup: (List<RecipeEntity>) -> Unit,
+    onAddClick: () -> Unit
 ) {
     val palette = LocalAltisPalette.current
     val context = LocalContext.current
@@ -54,6 +70,7 @@ fun VaultPane(
 
     var query by remember { mutableStateOf("") }
     var statusText by remember { mutableStateOf<String?>(null) }
+    var backupMenuExpanded by remember { mutableStateOf(false) }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -63,12 +80,15 @@ fun VaultPane(
             val result = withContext(Dispatchers.IO) {
                 runCatching {
                     val json = RecipeBackup.toJson(recipes)
-                    context.contentResolver.openOutputStream(uri)?.use { out ->
-                        out.write(json.toByteArray(Charsets.UTF_8))
-                    } ?: error("Could not open file")
+                    context.contentResolver.openOutputStream(uri)?.use { stream ->
+                        stream.write(json.toByteArray(Charsets.UTF_8))
+                    } ?: error("Could not open export file.")
                 }
             }
-            statusText = if (result.isSuccess) "Exported ${recipes.size} recipes" else "Export failed"
+            statusText = result.fold(
+                onSuccess = { "Exported ${recipes.size} recipes." },
+                onFailure = { it.message ?: "Export failed." }
+            )
         }
     }
 
@@ -82,173 +102,347 @@ fun VaultPane(
                     val text = context.contentResolver.openInputStream(uri)
                         ?.bufferedReader(Charsets.UTF_8)
                         ?.use { it.readText() }
-                        ?: error("Could not read file")
+                        ?: error("Could not read backup file.")
                     RecipeBackup.fromJson(text)
                 }
             }
             result.onSuccess { imported ->
-                onImportRecipes(imported)
-                statusText = "Imported ${imported.size} recipes"
-            }.onFailure {
-                statusText = "Invalid backup file"
+                onImportBackup(imported)
+                statusText = "Imported ${imported.size} recipes."
+            }.onFailure { err ->
+                statusText = err.message ?: "Invalid backup JSON."
             }
         }
     }
 
     val filtered = remember(recipes, query) {
-        if (query.isBlank()) recipes
-        else recipes.filter {
-            it.title.contains(query, ignoreCase = true) ||
-                it.rawCaption.contains(query, ignoreCase = true)
+        val q = query.trim().lowercase()
+        if (q.isBlank()) {
+            recipes
+        } else {
+            recipes.filter {
+                it.title.lowercase().contains(q) ||
+                    it.ingredientsJson.lowercase().contains(q) ||
+                    (it.sourceHandle?.lowercase()?.contains(q) == true)
+            }
         }
     }
 
-    LazyColumn(
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(2),
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .statusBarsPadding(),
+        contentPadding = PaddingValues(
+            start = 18.dp,
+            end = 18.dp,
+            top = 12.dp,
+            bottom = 112.dp
+        ),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        item { Spacer(modifier = Modifier.height(4.dp)) }
-
-        item {
+        item(span = { GridItemSpan(2) }) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "${recipes.size} saved",
-                    style = AltisMonoFigure,
-                    color = palette.inkMuted
+                    text = "altis",
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontSize = 30.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.5).sp
+                    ),
+                    color = palette.accent
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = { importLauncher.launch(arrayOf("application/json")) },
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, palette.hairline)
+
+                Box {
+                    Surface(
+                        shape = CircleShape,
+                        color = palette.card,
+                        border = BorderStroke(1.dp, palette.hairline),
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .clickable { backupMenuExpanded = true }
                     ) {
-                        Text("Import", color = palette.inkSecondary)
+                        Box(contentAlignment = Alignment.Center) {
+                            AltisIcon(
+                                type = AltisIconType.Backup,
+                                tint = palette.inkPrimary,
+                                size = 19.dp
+                            )
+                        }
                     }
-                    OutlinedButton(
-                        onClick = { exportLauncher.launch("altis-recipes.json") },
-                        enabled = recipes.isNotEmpty(),
-                        shape = RoundedCornerShape(8.dp),
-                        border = BorderStroke(1.dp, palette.hairline)
+
+                    DropdownMenu(
+                        expanded = backupMenuExpanded,
+                        onDismissRequest = { backupMenuExpanded = false },
+                        shape = RoundedCornerShape(18.dp),
+                        containerColor = palette.card
                     ) {
-                        Text("Export", color = palette.inkSecondary)
+                        DropdownMenuItem(
+                            text = { Text("Export vault JSON", color = palette.inkPrimary) },
+                            enabled = recipes.isNotEmpty(),
+                            onClick = {
+                                backupMenuExpanded = false
+                                exportLauncher.launch("altis-recipes-backup.json")
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Import backup JSON", color = palette.inkPrimary) },
+                            onClick = {
+                                backupMenuExpanded = false
+                                importLauncher.launch(arrayOf("application/json", "*/*"))
+                            }
+                        )
                     }
                 }
             }
         }
 
-        statusText?.let { msg ->
-            item {
-                Text(
-                    text = msg,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = palette.inkMuted
-                )
+        item(span = { GridItemSpan(2) }) {
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = palette.card,
+                border = BorderStroke(1.dp, palette.hairline),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    AltisIcon(
+                        type = AltisIconType.Search,
+                        tint = palette.inkMuted,
+                        size = 18.dp
+                    )
+                    Box(modifier = Modifier.weight(1f)) {
+                        if (query.isEmpty()) {
+                            Text(
+                                text = "Search saved recipes...",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = palette.inkMuted
+                            )
+                        }
+                        BasicTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = palette.inkPrimary),
+                            cursorBrush = SolidColor(palette.accent),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    if (query.isNotEmpty()) {
+                        AltisIcon(
+                            type = AltisIconType.Close,
+                            tint = palette.inkMuted,
+                            size = 16.dp,
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable { query = "" }
+                        )
+                    }
+                }
             }
         }
 
-        item {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                shape = RoundedCornerShape(8.dp),
-                placeholder = { Text("Search", color = palette.inkMuted) },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = palette.inkSecondary,
-                    unfocusedBorderColor = palette.hairline,
-                    focusedContainerColor = palette.card,
-                    unfocusedContainerColor = palette.card,
-                    focusedTextColor = palette.inkPrimary,
-                    unfocusedTextColor = palette.inkPrimary
-                )
-            )
-        }
-
-        if (filtered.isEmpty()) {
-            item {
+        if (statusText != null) {
+            item(span = { GridItemSpan(2) }) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     color = palette.card,
-                    border = BorderStroke(1.dp, palette.hairline)
+                    border = BorderStroke(1.dp, palette.hairline),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = if (recipes.isEmpty()) "No saved recipes yet" else "No matching recipes",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = palette.inkMuted,
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(20.dp)
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = statusText.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.inkSecondary
+                        )
+                        Text(
+                            text = "Dismiss",
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                            color = palette.accent,
+                            modifier = Modifier.clickable { statusText = null }
+                        )
+                    }
+                }
+            }
+        }
+
+        item(span = { GridItemSpan(2) }) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "Recipes",
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = palette.inkPrimary
+                )
+                AltisIcon(
+                    type = AltisIconType.ChevronRight,
+                    tint = palette.inkPrimary,
+                    size = 18.dp
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                if (recipes.isNotEmpty()) {
+                    Text(
+                        text = "${filtered.size}",
+                        style = AltisMonoFigure,
+                        color = palette.inkMuted
                     )
                 }
             }
-        } else {
-            items(filtered, key = { it.id }) { entity ->
-                val parsed = remember(entity.id, entity.ingredientsJson) { entity.toParsedRecipe() }
+        }
+
+        if (filtered.isEmpty()) {
+            item(span = { GridItemSpan(2) }) {
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(22.dp),
                     color = palette.card,
                     border = BorderStroke(1.dp, palette.hairline),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenRecipe(entity) }
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            Text(
-                                text = entity.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = palette.inkPrimary,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = "Remove",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.inkMuted,
-                                modifier = Modifier
-                                    .clickable { onDeleteRecipe(entity) }
-                                    .padding(start = 12.dp)
-                            )
-                        }
-                        HorizontalDivider(thickness = 1.dp, color = palette.hairline)
-                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            Text(
-                                text = "${parsed.ingredients.size} ingredients",
-                                style = AltisMonoFigure,
-                                color = palette.inkSecondary
-                            )
-                            Text(
-                                text = "${parsed.steps.size} steps",
-                                style = AltisMonoFigure,
-                                color = palette.inkSecondary
-                            )
-                            entity.calories?.let { cal ->
-                                Text(
-                                    text = "$cal kcal",
-                                    style = AltisMonoFigure,
-                                    color = palette.accent
+                        Text(
+                            text = if (recipes.isEmpty()) "Your recipe vault is empty" else "No matching recipes",
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = palette.inkPrimary
+                        )
+                        Text(
+                            text = if (recipes.isEmpty()) {
+                                "Tap the + button below to paste a Reel link or caption, or share directly from Instagram."
+                            } else {
+                                "Try a different title, ingredient, or creator name."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = palette.inkSecondary
+                        )
+                        if (recipes.isEmpty()) {
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Button(
+                                onClick = onAddClick,
+                                shape = RoundedCornerShape(24.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = palette.accent,
+                                    contentColor = palette.onAccent
                                 )
+                            ) {
+                                Text("Add first recipe")
                             }
                         }
                     }
                 }
             }
+        } else {
+            items(filtered, key = { it.id }) { entity ->
+                val parsed = remember(entity.id, entity.ingredientsJson, entity.stepsJson) {
+                    entity.toParsedRecipe()
+                }
+                RecipeGridCard(
+                    entity = entity,
+                    ingredientCount = parsed.ingredients.size,
+                    onClick = { onOpenRecipe(entity) }
+                )
+            }
         }
-
-        item { Spacer(modifier = Modifier.height(24.dp)) }
     }
 }
 
+@Composable
+private fun RecipeGridCard(
+    entity: RecipeEntity,
+    ingredientCount: Int,
+    onClick: () -> Unit
+) {
+    val palette = LocalAltisPalette.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(1f)
+                .clip(RoundedCornerShape(18.dp))
+                .background(palette.raised)
+        ) {
+            RemoteRecipeImage(
+                imageUrl = entity.imageUrl,
+                title = entity.title,
+                subtitleBadge = "$ingredientCount items",
+                modifier = Modifier.fillMaxSize()
+            )
+            if (entity.calories != null) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = palette.card.copy(alpha = 0.90f),
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(8.dp)
+                ) {
+                    Text(
+                        text = "${entity.calories} kcal",
+                        style = AltisMonoFigure.copy(fontSize = 11.sp),
+                        color = palette.inkPrimary,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier.padding(horizontal = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = entity.title,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    lineHeight = 19.sp
+                ),
+                color = palette.inkPrimary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = entity.sourceHandle?.takeIf { it.isNotBlank() }
+                    ?: "$ingredientCount ingredients",
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.inkMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}

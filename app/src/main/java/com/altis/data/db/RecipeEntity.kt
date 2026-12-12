@@ -10,7 +10,7 @@ import org.json.JSONObject
 
 @Entity(tableName = "recipes")
 data class RecipeEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
     val title: String,
     val ingredientsJson: String,
     val stepsJson: String,
@@ -19,19 +19,22 @@ data class RecipeEntity(
     val calories: Int? = null,
     val proteinGrams: Int? = null,
     val carbsGrams: Int? = null,
-    val fatGrams: Int? = null
+    val fatGrams: Int? = null,
+    val imageUrl: String? = null,
+    val sourceHandle: String? = null
 )
 
-fun ParsedRecipe.toEntity(id: Long = 0L, createdAt: Long = System.currentTimeMillis()): RecipeEntity {
+fun ParsedRecipe.toEntity(
+    id: Long = 0L,
+    createdAt: Long = System.currentTimeMillis()
+): RecipeEntity {
     val ingArray = JSONArray()
     ingredients.forEach { item ->
-        ingArray.put(
-            JSONObject().apply {
-                put("amount", item.amount ?: JSONObject.NULL)
-                put("unit", item.unit)
-                put("name", item.name)
-            }
-        )
+        val obj = JSONObject()
+        if (item.amount != null) obj.put("amount", item.amount)
+        obj.put("unit", item.unit)
+        obj.put("name", item.name)
+        ingArray.put(obj)
     }
     val stepsArray = JSONArray(steps)
     return RecipeEntity(
@@ -44,33 +47,34 @@ fun ParsedRecipe.toEntity(id: Long = 0L, createdAt: Long = System.currentTimeMil
         calories = nutrition?.calories,
         proteinGrams = nutrition?.proteinGrams,
         carbsGrams = nutrition?.carbsGrams,
-        fatGrams = nutrition?.fatGrams
+        fatGrams = nutrition?.fatGrams,
+        imageUrl = imageUrl,
+        sourceHandle = sourceHandle
     )
 }
 
 fun RecipeEntity.toParsedRecipe(): ParsedRecipe {
     val ingList = mutableListOf<IngredientItem>()
-    val ingArray = JSONArray(ingredientsJson)
+    val ingArray = runCatching { JSONArray(ingredientsJson) }.getOrDefault(JSONArray())
     for (i in 0 until ingArray.length()) {
-        val obj = ingArray.getJSONObject(i)
+        val obj = ingArray.optJSONObject(i) ?: continue
+        val amount = if (obj.has("amount") && !obj.isNull("amount")) obj.optDouble("amount") else null
         ingList += IngredientItem(
-            amount = if (obj.isNull("amount")) null else obj.getDouble("amount"),
+            amount = amount,
             unit = obj.optString("unit", ""),
             name = obj.optString("name", "")
         )
     }
 
     val stepsList = mutableListOf<String>()
-    val stepsArray = JSONArray(stepsJson)
+    val stepsArray = runCatching { JSONArray(stepsJson) }.getOrDefault(JSONArray())
     for (i in 0 until stepsArray.length()) {
-        stepsList += stepsArray.getString(i)
+        val step = stepsArray.optString(i).trim()
+        if (step.isNotBlank()) stepsList += step
     }
 
     val nutritionInfo = if (
-        calories != null &&
-        proteinGrams != null &&
-        carbsGrams != null &&
-        fatGrams != null
+        calories != null && proteinGrams != null && carbsGrams != null && fatGrams != null
     ) {
         NutritionInfo(
             calories = calories,
@@ -87,7 +91,8 @@ fun RecipeEntity.toParsedRecipe(): ParsedRecipe {
         ingredients = ingList,
         steps = stepsList,
         rawCaption = rawCaption,
-        nutrition = nutritionInfo
+        nutrition = nutritionInfo,
+        imageUrl = imageUrl,
+        sourceHandle = sourceHandle
     )
 }
-

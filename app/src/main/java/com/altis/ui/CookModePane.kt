@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -37,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -142,7 +144,7 @@ fun CookModePane(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -153,22 +155,22 @@ fun CookModePane(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = "Cook mode",
+                        text = "Cook mode · Screen awake",
                         style = MaterialTheme.typography.bodySmall,
                         color = palette.accent
                     )
                     Text(
                         text = recipe.title,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Medium),
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                         color = palette.inkPrimary
                     )
                 }
                 OutlinedButton(
                     onClick = onExit,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(24.dp),
                     border = BorderStroke(1.dp, palette.hairline)
                 ) {
-                    Text("Exit", color = palette.inkPrimary)
+                    Text("Done", color = palette.inkPrimary)
                 }
             }
 
@@ -180,7 +182,7 @@ fun CookModePane(
                     .padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                item { Spacer(modifier = Modifier.height(4.dp)) }
+                item { Spacer(modifier = Modifier.height(2.dp)) }
 
                 item {
                     Row(
@@ -189,9 +191,9 @@ fun CookModePane(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Screen awake",
+                            text = "Batch scale",
                             style = MaterialTheme.typography.bodySmall,
-                            color = palette.inkMuted
+                            color = palette.inkSecondary
                         )
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             listOf(0.5, 1.0, 2.0, 3.0).forEach { factor ->
@@ -199,15 +201,20 @@ fun CookModePane(
                                 val label = if (factor == 0.5) "0.5x" else "${factor.toInt()}x"
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(if (selected) palette.accent else palette.raised)
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(if (selected) palette.accent else palette.card)
+                                        .border(
+                                            1.dp,
+                                            if (selected) palette.accent else palette.hairline,
+                                            RoundedCornerShape(18.dp)
+                                        )
                                         .clickable { onScaleChange(factor) }
-                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
                                 ) {
                                     Text(
                                         text = label,
                                         style = AltisMonoFigure,
-                                        color = if (selected) palette.onAccent else palette.inkSecondary
+                                        color = if (selected) palette.onAccent else palette.inkPrimary
                                     )
                                 }
                             }
@@ -218,19 +225,19 @@ fun CookModePane(
                 if (timers.isNotEmpty()) {
                     item {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(22.dp),
                             color = palette.card,
                             border = BorderStroke(1.dp, palette.hairline)
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(16.dp),
+                                    .padding(18.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Text(
-                                    text = "Timers",
-                                    style = MaterialTheme.typography.titleMedium,
+                                    text = "Active timers",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = palette.inkPrimary
                                 )
                                 timers.values.forEachIndexed { idx, timer ->
@@ -255,7 +262,8 @@ fun CookModePane(
                                                     StepTimerParser.formatClock(timer.remainingSeconds)
                                                 },
                                                 style = MaterialTheme.typography.headlineSmall.copy(
-                                                    fontFeatureSettings = "tnum"
+                                                    fontFeatureSettings = "tnum",
+                                                    fontWeight = FontWeight.SemiBold
                                                 ),
                                                 color = if (timer.finished) palette.accent else palette.inkPrimary
                                             )
@@ -300,7 +308,7 @@ fun CookModePane(
 
                 item {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(22.dp),
                         color = palette.card,
                         border = BorderStroke(1.dp, palette.hairline)
                     ) {
@@ -308,7 +316,7 @@ fun CookModePane(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -317,7 +325,7 @@ fun CookModePane(
                             ) {
                                 Text(
                                     text = "Ingredients",
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                     color = palette.inkPrimary
                                 )
                                 Text(
@@ -340,27 +348,16 @@ fun CookModePane(
                                                     checkedIngredients + idx
                                                 }
                                             }
-                                            .padding(vertical = 10.dp),
-                                        verticalAlignment = Alignment.Top
+                                            .padding(vertical = 11.dp),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .padding(top = 3.dp, end = 12.dp)
-                                                .size(16.dp)
-                                                .clip(RoundedCornerShape(4.dp))
-                                                .background(if (checked) palette.accent else palette.page)
-                                                .border(
-                                                    width = 1.dp,
-                                                    color = if (checked) palette.accent else palette.inkMuted,
-                                                    shape = RoundedCornerShape(4.dp)
-                                                )
-                                        )
                                         Text(
                                             text = item.formattedQuantity(scale),
                                             style = AltisMonoFigure.copy(
+                                                fontWeight = FontWeight.SemiBold,
                                                 textDecoration = if (checked) TextDecoration.LineThrough else TextDecoration.None
                                             ),
-                                            color = if (checked) palette.inkMuted else palette.inkSecondary,
+                                            color = if (checked) palette.inkMuted else palette.inkPrimary,
                                             modifier = Modifier.width(80.dp)
                                         )
                                         Text(
@@ -371,9 +368,29 @@ fun CookModePane(
                                             color = if (checked) palette.inkMuted else palette.inkPrimary,
                                             modifier = Modifier.weight(1f)
                                         )
+                                        Box(
+                                            modifier = Modifier
+                                                .size(22.dp)
+                                                .clip(CircleShape)
+                                                .background(if (checked) palette.accent else Color.Transparent)
+                                                .border(
+                                                    width = 1.5.dp,
+                                                    color = if (checked) palette.accent else palette.hairline.copy(alpha = 0.5f),
+                                                    shape = CircleShape
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (checked) {
+                                                AltisIcon(
+                                                    type = AltisIconType.Check,
+                                                    tint = palette.onAccent,
+                                                    size = 12.dp
+                                                )
+                                            }
+                                        }
                                     }
                                     if (idx < recipe.ingredients.lastIndex) {
-                                        HorizontalDivider(thickness = 1.dp, color = palette.hairline)
+                                        HorizontalDivider(thickness = 1.dp, color = palette.hairline.copy(alpha = 0.55f))
                                     }
                                 }
                             }
@@ -384,7 +401,7 @@ fun CookModePane(
                 if (recipe.steps.isNotEmpty()) {
                     item {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(22.dp),
                             color = palette.card,
                             border = BorderStroke(1.dp, palette.hairline)
                         ) {
@@ -400,8 +417,8 @@ fun CookModePane(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "Method",
-                                        style = MaterialTheme.typography.titleMedium,
+                                        text = "Directions",
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                                         color = palette.inkPrimary
                                     )
                                     Text(
@@ -429,31 +446,21 @@ fun CookModePane(
                                                 .padding(vertical = 12.dp),
                                             verticalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                verticalAlignment = Alignment.Top
-                                            ) {
-                                                Text(
-                                                    text = "${index + 1}.",
-                                                    style = AltisMonoFigure,
-                                                    color = if (done) palette.inkMuted else palette.accent,
-                                                    modifier = Modifier.width(28.dp)
-                                                )
-                                                Text(
-                                                    text = step,
-                                                    style = MaterialTheme.typography.bodyMedium.copy(
-                                                        textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None
-                                                    ),
-                                                    color = if (done) palette.inkMuted else palette.inkPrimary,
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                            }
+                                            Text(
+                                                text = "${index + 1}",
+                                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                                color = if (done) palette.inkMuted else palette.accent
+                                            )
+                                            Text(
+                                                text = step,
+                                                style = MaterialTheme.typography.bodyMedium.copy(
+                                                    textDecoration = if (done) TextDecoration.LineThrough else TextDecoration.None
+                                                ),
+                                                color = if (done) palette.inkMuted else palette.inkPrimary
+                                            )
 
                                             if (durations.isNotEmpty()) {
-                                                Row(
-                                                    modifier = Modifier.padding(start = 28.dp),
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                                ) {
+                                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                     durations.forEachIndexed { dIndex, duration ->
                                                         val timerId = "${index}_$dIndex"
                                                         val active = timers[timerId]
@@ -480,7 +487,7 @@ fun CookModePane(
                                             }
                                         }
                                         if (index < recipe.steps.lastIndex) {
-                                            HorizontalDivider(thickness = 1.dp, color = palette.hairline)
+                                            HorizontalDivider(thickness = 1.dp, color = palette.hairline.copy(alpha = 0.55f))
                                         }
                                     }
                                 }
@@ -504,20 +511,20 @@ private fun TimerControlChip(
     val palette = LocalAltisPalette.current
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(if (highlighted) palette.accent else palette.raised)
             .border(
                 width = 1.dp,
                 color = if (highlighted) palette.accent else palette.hairline,
-                shape = RoundedCornerShape(6.dp)
+                shape = RoundedCornerShape(18.dp)
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
     ) {
         Text(
             text = label,
             style = AltisMonoFigure,
-            color = if (highlighted) palette.onAccent else palette.inkSecondary
+            color = if (highlighted) palette.onAccent else palette.inkPrimary
         )
     }
 }

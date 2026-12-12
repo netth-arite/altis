@@ -7,22 +7,22 @@ import org.json.JSONObject
 object RecipeBackup {
     fun toJson(recipes: List<RecipeEntity>): String {
         val root = JSONObject()
-        root.put("version", 1)
+        root.put("version", 2)
         val array = JSONArray()
-        recipes.forEach { r ->
-            array.put(
-                JSONObject().apply {
-                    put("title", r.title)
-                    put("ingredientsJson", r.ingredientsJson)
-                    put("stepsJson", r.stepsJson)
-                    put("rawCaption", r.rawCaption)
-                    put("createdAt", r.createdAt)
-                    put("calories", r.calories ?: JSONObject.NULL)
-                    put("proteinGrams", r.proteinGrams ?: JSONObject.NULL)
-                    put("carbsGrams", r.carbsGrams ?: JSONObject.NULL)
-                    put("fatGrams", r.fatGrams ?: JSONObject.NULL)
-                }
-            )
+        recipes.forEach { entity ->
+            val obj = JSONObject()
+            obj.put("title", entity.title)
+            obj.put("ingredientsJson", entity.ingredientsJson)
+            obj.put("stepsJson", entity.stepsJson)
+            obj.put("rawCaption", entity.rawCaption)
+            obj.put("createdAt", entity.createdAt)
+            entity.calories?.let { obj.put("calories", it) }
+            entity.proteinGrams?.let { obj.put("proteinGrams", it) }
+            entity.carbsGrams?.let { obj.put("carbsGrams", it) }
+            entity.fatGrams?.let { obj.put("fatGrams", it) }
+            entity.imageUrl?.let { obj.put("imageUrl", it) }
+            entity.sourceHandle?.let { obj.put("sourceHandle", it) }
+            array.put(obj)
         }
         root.put("recipes", array)
         return root.toString(2)
@@ -40,13 +40,14 @@ object RecipeBackup {
                 stepsJson = obj.optString("stepsJson", "[]"),
                 rawCaption = obj.optString("rawCaption", ""),
                 createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
-                calories = if (obj.isNull("calories")) null else obj.getInt("calories"),
-                proteinGrams = if (obj.isNull("proteinGrams")) null else obj.getInt("proteinGrams"),
-                carbsGrams = if (obj.isNull("carbsGrams")) null else obj.getInt("carbsGrams"),
-                fatGrams = if (obj.isNull("fatGrams")) null else obj.getInt("fatGrams")
+                calories = if (obj.has("calories") && !obj.isNull("calories")) obj.optInt("calories") else null,
+                proteinGrams = if (obj.has("proteinGrams") && !obj.isNull("proteinGrams")) obj.optInt("proteinGrams") else null,
+                carbsGrams = if (obj.has("carbsGrams") && !obj.isNull("carbsGrams")) obj.optInt("carbsGrams") else null,
+                fatGrams = if (obj.has("fatGrams") && !obj.isNull("fatGrams")) obj.optInt("fatGrams") else null,
+                imageUrl = obj.optString("imageUrl", "").ifBlank { null },
+                sourceHandle = obj.optString("sourceHandle", "").ifBlank { null }
             )
         }
         return list
     }
 }
-
