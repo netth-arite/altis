@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -367,6 +366,13 @@ fun AltisApp(initialSharedText: String) {
                 onOpenCookMode = { isCookMode = true },
                 onEdit = { isEditing = true },
                 onSaveToVault = { saveCurrentToVault(currentRecipe) },
+                onChangeImageUrl = { newImageUrl ->
+                    val updated = currentRecipe.copy(imageUrl = newImageUrl)
+                    recipe = updated
+                    if (activeRecipeId != null) {
+                        saveCurrentToVault(updated)
+                    }
+                },
                 onDelete = matchingEntity?.let { entity ->
                     {
                         scope.launch {

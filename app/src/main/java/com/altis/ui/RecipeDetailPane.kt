@@ -1,6 +1,8 @@
 package com.altis.ui
 
 import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +58,7 @@ import com.altis.domain.ParsedRecipe
 import com.altis.domain.StepTimerParser
 import com.altis.ui.theme.AltisMonoFigure
 import com.altis.ui.theme.LocalAltisPalette
+import kotlinx.coroutines.launch
 
 private enum class DetailSegment { Ingredients, Directions }
 
@@ -74,16 +78,28 @@ fun RecipeDetailPane(
     onOpenCookMode: () -> Unit,
     onEdit: () -> Unit,
     onSaveToVault: () -> Unit,
+    onChangeImageUrl: (String?) -> Unit,
     onDelete: (() -> Unit)?,
     onEstimateNutrition: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     val palette = LocalAltisPalette.current
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     var selectedSegment by remember(recipe) { mutableStateOf(DetailSegment.Ingredients) }
     var checkedIngredients by remember(recipe) { mutableStateOf(emptySet<Int>()) }
     var menuExpanded by remember { mutableStateOf(false) }
+
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            RecipePhotoStorage.savePickedPhoto(context, uri)
+                .onSuccess { savedPath -> onChangeImageUrl(savedPath) }
+        }
+    }
 
     val totalDurationSeconds = remember(recipe.steps) {
         recipe.steps.sumOf { step ->
@@ -137,6 +153,7 @@ fun RecipeDetailPane(
             DetailTopControls(
                 title = recipe.title,
                 isSaved = isSaved,
+                hasPhoto = !recipe.imageUrl.isNullOrBlank(),
                 menuExpanded = menuExpanded,
                 onMenuExpandedChange = { menuExpanded = it },
                 onBack = onBack,
@@ -144,6 +161,8 @@ fun RecipeDetailPane(
                 onEdit = onEdit,
                 onOpenCookMode = onOpenCookMode,
                 onSaveToRecipes = onSaveToVault,
+                onPickPhoto = { photoPicker.launch("image/*") },
+                onRemovePhoto = { onChangeImageUrl(null) },
                 onDelete = onDelete,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -154,8 +173,8 @@ fun RecipeDetailPane(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 32.dp)
             ) {
-                if (!recipe.imageUrl.isNullOrBlank()) {
-                    item {
+                item {
+                    if (!recipe.imageUrl.isNullOrBlank()) {
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -166,12 +185,74 @@ fun RecipeDetailPane(
                             border = BorderStroke(1.dp, palette.hairline),
                             color = palette.raised
                         ) {
-                            RemoteRecipeImage(
-                                imageUrl = recipe.imageUrl,
-                                title = recipe.title,
-                                subtitleBadge = null,
-                                modifier = Modifier.fillMaxSize()
-                            )
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                RemoteRecipeImage(
+                                    imageUrl = recipe.imageUrl,
+                                    title = recipe.title,
+                                    subtitleBadge = null,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = palette.card.copy(alpha = 0.92f),
+                                    border = BorderStroke(1.dp, palette.hairline),
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(10.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .clickable { photoPicker.launch("image/*") }
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        AltisIcon(AltisIconType.Photo, palette.inkPrimary, size = 14.dp)
+                                        Text(
+                                            text = "Change photo",
+                                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                            color = palette.inkPrimary
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp)
+                                .padding(top = 4.dp)
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { photoPicker.launch("image/*") },
+                            shape = RoundedCornerShape(16.dp),
+                            color = palette.card,
+                            border = BorderStroke(1.dp, palette.hairline)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 13.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    AltisIcon(AltisIconType.Photo, palette.accent, size = 18.dp)
+                                    Text(
+                                        text = "Add cover photo",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = palette.inkPrimary
+                                    )
+                                }
+                                Text(
+                                    text = "Gallery",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = palette.inkMuted
+                                )
+                            }
                         }
                     }
                 }
@@ -550,6 +631,7 @@ fun RecipeDetailPane(
 private fun DetailTopControls(
     title: String,
     isSaved: Boolean,
+    hasPhoto: Boolean,
     menuExpanded: Boolean,
     onMenuExpandedChange: (Boolean) -> Unit,
     onBack: () -> Unit,
@@ -557,6 +639,8 @@ private fun DetailTopControls(
     onEdit: () -> Unit,
     onOpenCookMode: () -> Unit,
     onSaveToRecipes: () -> Unit,
+    onPickPhoto: () -> Unit,
+    onRemovePhoto: () -> Unit,
     onDelete: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
@@ -598,6 +682,24 @@ private fun DetailTopControls(
                     shape = RoundedCornerShape(16.dp),
                     containerColor = palette.card
                 ) {
+                    DropdownMenuItem(
+                        leadingIcon = { AltisIcon(AltisIconType.Photo, palette.inkPrimary, size = 18.dp) },
+                        text = { Text(if (hasPhoto) "Change Photo" else "Add Photo", color = palette.inkPrimary) },
+                        onClick = {
+                            onMenuExpandedChange(false)
+                            onPickPhoto()
+                        }
+                    )
+                    if (hasPhoto) {
+                        DropdownMenuItem(
+                            leadingIcon = { AltisIcon(AltisIconType.Close, palette.inkSecondary, size = 18.dp) },
+                            text = { Text("Remove Photo", color = palette.inkSecondary) },
+                            onClick = {
+                                onMenuExpandedChange(false)
+                                onRemovePhoto()
+                            }
+                        )
+                    }
                     DropdownMenuItem(
                         leadingIcon = { AltisIcon(AltisIconType.Edit, palette.inkPrimary, size = 18.dp) },
                         text = { Text("Edit Recipe", color = palette.inkPrimary) },

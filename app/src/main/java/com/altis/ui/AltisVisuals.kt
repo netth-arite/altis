@@ -1,6 +1,11 @@
 package com.altis.ui
 
+import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
+import android.net.Uri
 import android.util.LruCache
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -34,6 +39,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -43,6 +49,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import java.io.File
+import java.io.FileOutputStream
 import java.util.concurrent.TimeUnit
 import kotlin.math.max
 
@@ -62,7 +70,8 @@ enum class AltisIconType {
     Check,
     Sparkle,
     Close,
-    ChevronRight
+    ChevronRight,
+    Photo
 }
 
 @Composable
@@ -249,8 +258,90 @@ fun AltisIcon(
                 drawLine(tint, Offset(w * 0.24f, h * 0.24f), Offset(w * 0.76f, h * 0.76f), sw, StrokeCap.Round)
                 drawLine(tint, Offset(w * 0.76f, h * 0.24f), Offset(w * 0.24f, h * 0.76f), sw, StrokeCap.Round)
             }
+
+            AltisIconType.Photo -> {
+                drawRoundRect(
+                    color = tint,
+                    topLeft = Offset(w * 0.14f, h * 0.20f),
+                    size = Size(w * 0.72f, h * 0.60f),
+                    cornerRadius = CornerRadius(w * 0.12f, w * 0.12f),
+                    style = stroke
+                )
+                drawCircle(tint, w * 0.065f, Offset(w * 0.34f, h * 0.39f))
+                val hills = Path().apply {
+                    moveTo(w * 0.18f, h * 0.72f)
+                    lineTo(w * 0.42f, h * 0.52f)
+                    lineTo(w * 0.58f, h * 0.66f)
+                    lineTo(w * 0.70f, h * 0.56f)
+                    lineTo(w * 0.84f, h * 0.72f)
+                }
+                drawPath(hills, color = tint, style = stroke)
+            }
         }
     }
+}
+
+object RecipePhotoStorage {
+    suspend fun savePickedPhoto(context: Context, sourceUri: Uri): Result<String> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val rotationDegrees = runCatching {
+                    context.contentResolver.openInputStream(sourceUri)?.use { stream ->
+                        when (ExifInterface(stream).getAttributeInt(
+                            ExifInterface.TAG_ORIENTATION,
+                            ExifInterface.ORIENTATION_NORMAL
+                        )) {
+                            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+                            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+                            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+                            else -> 0f
+                        }
+                    } ?: 0f
+                }.getOrDefault(0f)
+
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                context.contentResolver.openInputStream(sourceUri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream, null, bounds)
+                } ?: error("Could not open selected image.")
+
+                val largest = max(bounds.outWidth, bounds.outHeight).coerceAtLeast(1)
+                var sample = 1
+                while (largest / sample > 1200) {
+                    sample *= 2
+                }
+
+                val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
+                val decoded = context.contentResolver.openInputStream(sourceUri)?.use { stream ->
+                    BitmapFactory.decodeStream(stream, null, decodeOpts)
+                } ?: error("Could not decode selected image.")
+
+                val finalBitmap = if (rotationDegrees != 0f) {
+                    val matrix = Matrix().apply { postRotate(rotationDegrees) }
+                    Bitmap.createBitmap(
+                        decoded,
+                        0,
+                        0,
+                        decoded.width,
+                        decoded.height,
+                        matrix,
+                        true
+                    ).also {
+                        if (it != decoded) decoded.recycle()
+                    }
+                } else {
+                    decoded
+                }
+
+                val dir = File(context.filesDir, "recipe_photos").apply { mkdirs() }
+                val outFile = File(dir, "photo_${System.currentTimeMillis()}.jpg")
+                FileOutputStream(outFile).use { out ->
+                    finalBitmap.compress(Bitmap.CompressFormat.JPEG, 88, out)
+                }
+                finalBitmap.recycle()
+
+                "file://${outFile.absolutePath}"
+            }
+        }
 }
 
 private object RecipeImageLoader {
@@ -261,36 +352,69 @@ private object RecipeImageLoader {
         .followRedirects(true)
         .build()
 
-    suspend fun load(url: String): ImageBitmap? {
-        cache.get(url)?.let { return it }
+    suspend fun load(context: Context, source: String): ImageBitmap? {
+        cache.get(source)?.let { return it }
         return withContext(Dispatchers.IO) {
             runCatching {
-                val request = Request.Builder()
-                    .url(url)
-                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0.0.0 Mobile")
-                    .build()
+                val bmp = when {
+                    source.startsWith("file://") || source.startsWith("/") -> {
+                        val path = source.removePrefix("file://")
+                        val file = File(path)
+                        if (!file.exists()) return@runCatching null
+                        decodeFileSampled(file.absolutePath)
+                    }
 
-                val bytes = client.newCall(request).execute().use { resp ->
-                    if (!resp.isSuccessful) return@runCatching null
-                    resp.body?.bytes()
-                } ?: return@runCatching null
+                    source.startsWith("content://") -> {
+                        val uri = Uri.parse(source)
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                            ?: return@runCatching null
+                        decodeBytesSampled(bytes)
+                    }
 
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                val largest = max(bounds.outWidth, bounds.outHeight)
-                var sample = 1
-                while (largest / sample > 720) {
-                    sample *= 2
-                }
-                val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
-                val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)
-                    ?.asImageBitmap()
-                    ?: return@runCatching null
+                    else -> {
+                        val request = Request.Builder()
+                            .url(source)
+                            .header(
+                                "User-Agent",
+                                "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/126.0.0.0 Mobile"
+                            )
+                            .build()
+                        val bytes = client.newCall(request).execute().use { resp ->
+                            if (!resp.isSuccessful) return@runCatching null
+                            resp.body?.bytes()
+                        } ?: return@runCatching null
+                        decodeBytesSampled(bytes)
+                    }
+                }?.asImageBitmap() ?: return@runCatching null
 
-                cache.put(url, bmp)
+                cache.put(source, bmp)
                 bmp
             }.getOrNull()
         }
+    }
+
+    private fun decodeBytesSampled(bytes: ByteArray): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val largest = max(bounds.outWidth, bounds.outHeight)
+        var sample = 1
+        while (largest / sample > 720) {
+            sample *= 2
+        }
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+    }
+
+    private fun decodeFileSampled(path: String): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, bounds)
+        val largest = max(bounds.outWidth, bounds.outHeight)
+        var sample = 1
+        while (largest / sample > 720) {
+            sample *= 2
+        }
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        return BitmapFactory.decodeFile(path, opts)
     }
 }
 
@@ -302,11 +426,12 @@ fun RemoteRecipeImage(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalAltisPalette.current
+    val context = LocalContext.current
     var bitmap by remember(imageUrl) { mutableStateOf<ImageBitmap?>(null) }
 
     LaunchedEffect(imageUrl) {
         bitmap = if (!imageUrl.isNullOrBlank()) {
-            RecipeImageLoader.load(imageUrl)
+            RecipeImageLoader.load(context, imageUrl)
         } else {
             null
         }
