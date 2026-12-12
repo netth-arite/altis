@@ -30,28 +30,28 @@ data class AltisPalette(
 )
 
 val AltisLightPalette = AltisPalette(
-    page = Color(0xFFF7F4EE),
-    card = Color(0xFFFDFBF7),
-    raised = Color(0xFFEFE9DF),
-    hairline = Color(0x141F1B16),
-    inkPrimary = Color(0xFF1F1B16),
-    inkSecondary = Color(0xFF5E554A),
-    inkMuted = Color(0xFF7B7266),
-    accent = Color(0xFFB84A27),
-    onAccent = Color(0xFFFDFBF7),
-    negative = Color(0xFFDC2626)
+    page = Color(0xFFF3E4CC),
+    card = Color(0xFFFBF6EE),
+    raised = Color(0xFFE6D3B7),
+    hairline = Color(0x244E321D),
+    inkPrimary = Color(0xFF3D2514),
+    inkSecondary = Color(0xFF6B523F),
+    inkMuted = Color(0xFF8A715D),
+    accent = Color(0xFF4E321D),
+    onAccent = Color(0xFFFBF6EE),
+    negative = Color(0xFFB42318)
 )
 
 val AltisDarkPalette = AltisPalette(
-    page = Color(0xFF161513),
-    card = Color(0xFF1C1A18),
-    raised = Color(0xFF262421),
-    hairline = Color(0x14EFE9DE),
-    inkPrimary = Color(0xFFEFE9DE),
-    inkSecondary = Color(0xFFAAA398),
-    inkMuted = Color(0xFF8A847A),
-    accent = Color(0xFFE07A52),
-    onAccent = Color(0xFF12110F),
+    page = Color(0xFF1A120D),
+    card = Color(0xFF251B14),
+    raised = Color(0xFF33251B),
+    hairline = Color(0x24F3E4CC),
+    inkPrimary = Color(0xFFF5E9D6),
+    inkSecondary = Color(0xFFCBB69B),
+    inkMuted = Color(0xFF9C856B),
+    accent = Color(0xFFD9BC95),
+    onAccent = Color(0xFF23170F),
     negative = Color(0xFFE5484D)
 )
 
@@ -140,4 +140,3 @@ fun AltisTheme(
         )
     }
 }
-
